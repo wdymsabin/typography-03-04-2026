@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Letter Physics</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { overflow: hidden; background: #ffffff; }
+canvas { display: block; }
+</style>
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+<script>
+const words = ['5.11.20', '//', 'дома', 'дождь', '9.00', 'будильник', 'Слушаю', 'мои', 'понравившиеся', 'песни', 'на', 'фоне.', 'Кофе', 'машина,', 'тактак,', 'дверь', 'открывается,', 'Музыка', 'для', 'зала,', 'Включи', 'свет,', 'выключи', 'свет,', 'дверь', 'закрывается,', 'Более', 'громкая', 'музыка', 'для', 'зала-', 'громче-', '-быстрее', '-', 'быстрее-', 'стройка', '------', 'ворона', 'кар', 'стройка', '-', 'звук', 'дрели', ':-)))(((-:', '~~~~~всё', 'ещё', 'слушаю', 'свои', 'понравившиеся', 'песенки', 'на', 'фоне~~~~~~~~~', 'звук', 'моих', 'ожерельев', 'пылесосссссс', 'звукккккк', 'дддддрееееллллии', 'ЗВУК', 'ДРЕЛИИИИИ', 'Д', 'Р', 'Е', 'ЛЛЛЛЛЛ', 'Ь', 'и', 'стройка…..', '', 'русская', 'музыка', '', '13.30', 'будильник', 'друзья-', 'вентилятор', 'ноутбука', 'скорая', 'помощь', 'НОУТБУКА', 'ВЕНТИЛЯТОООООО', 'ОООООО', 'ОООО', 'РРРРР', '9.11.20', '//', 'дома', '8.20', 'будильник', 'звук', 'детей,', 'идущих', 'в', 'школу', ':-/', '****', 'кофе', 'машина--', 'стройка', '…….дреллллль…', 'стиральная', 'машина', '-биииииииип', 'биииииииип-**', '05.05.2021', 'карантин', 'нет', 'звука…', 'музыка', 'на', 'фоне', '~~~~~~~~~', 'Японский', 'ресторан', 'в', 'понедельник,', 'Индийский', 'во', 'вторник', 'И', 'на', 'среду', 'Каррибское', 'не', 'слишком', 'остро', 'пожалуйста', '~~~~~', 'разговор', 'по', 'телефону….', 'не', 'у', 'меня', 'кнч', '====', 'звонок', 'в', 'дверь', '====', 'д', 'о', 'ж', 'д', 'л', 'и', 'в', 'о', 'дома', 'дождь', '9.00', 'будильник', 'Слушаю', 'мои', 'понравившиеся', 'песни', 'на', 'фоне.', 'Кофе', 'машина,', 'тактак,', 'дверь', 'открывается', ' '];
+
+let engine;
+let bodies = [];
+let fontSize = 30;
+
+const FREEZE_THRESHOLD = 0.15;
+const FREEZE_DELAY = 40;
+
+function setup() {
+  createCanvas(windowWidth, windowHeight);
+  engine = Matter.Engine.create();
+  textFont("Arial Narrow");
+  textSize(fontSize);
+
+  for (let i = 0; i < 200; i++) {
+    let x = random(width);
+    let y = random(-height * 2, -10);
+    let word = words[i % words.length];
+    let bounds = font_textBounds(word, x, y, fontSize);
+    let body = Matter.Bodies.rectangle(
+      bounds.cx,
+      bounds.cy,
+      bounds.w,
+      bounds.h,
+      { restitution: 0.2, friction: 0.5, frictionAir: 0.05 }
+    );
+    Matter.World.add(engine.world, body);
+    bodies.push({ body, word, stillFrames: 0, frozen: false });
+  }
+
+  let ground = Matter.Bodies.rectangle(width / 2, height + 25, width, 50, { isStatic: true });
+  Matter.World.add(engine.world, ground);
+  let wallL = Matter.Bodies.rectangle(-25, height / 2, 50, height, { isStatic: true });
+  Matter.World.add(engine.world, wallL);
+  let wallR = Matter.Bodies.rectangle(width + 25, height / 2, 50, height, { isStatic: true });
+  Matter.World.add(engine.world, wallR);
+
+  Matter.Runner.run(engine);
+}
+
+function font_textBounds(str, x, y, size) {
+  push();
+  textFont("Arial Narrow");
+  textSize(size);
+  let w = max(textWidth(str), 10);
+  let h = size * 0.8;
+  pop();
+  return { cx: x + w / 2, cy: y - h / 2, w, h };
+}
+
+function draw() {
+  background(255);
+  textFont("Arial Narrow");
+  textSize(fontSize);
+  textAlign(CENTER, CENTER);
+  fill(0);
+  noStroke();
+
+  for (let item of bodies) {
+    let { body } = item;
+
+    if (!item.frozen) {
+      let speed = Math.sqrt(body.velocity.x ** 2 + body.velocity.y ** 2);
+      let angSpeed = Math.abs(body.angularVelocity);
+      if (speed < FREEZE_THRESHOLD && angSpeed < FREEZE_THRESHOLD) {
+        item.stillFrames++;
+        if (item.stillFrames > FREEZE_DELAY) {
+          // Snap to nearest right angle so text stays upright/readable
+          let snappedAngle = Math.round(body.angle / (Math.PI / 2)) * (Math.PI / 2);
+          Matter.Body.setAngle(body, snappedAngle);
+          Matter.Body.setStatic(body, true);
+          item.frozen = true;
+        }
+      } else {
+        item.stillFrames = 0;
+      }
+    }
+
+    push();
+    translate(body.position.x, body.position.y);
+    rotate(body.angle);
+    text(item.word, 0, 0);
+    pop();
+  }
+}
+
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
+}
+</script>
+</body>
+</html>
